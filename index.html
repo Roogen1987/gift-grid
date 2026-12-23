@@ -79,12 +79,13 @@ main{flex:1;overflow:auto;overscroll-behavior:contain}
 .lh{display:flex;gap:8px;padding-block:12px}
 .lh>*{background:var(--deep);border:0;border-radius:8px;min-height:44px;padding:0 14px}
 .lh select{flex:1}
-#tip{margin:0 0 8px;font-size:16px}#rest{background:none;text-decoration:underline;width:100%;margin-block:10px}
+#tip{margin:0 0 8px;font-size:16px}#rest,#clr{background:none;text-decoration:underline;width:100%;margin-block:6px}
+#addo{width:100%;background:var(--cream);color:var(--ink);font-weight:600;margin-bottom:10px}#cyes{background:var(--brick);color:#fff}.cb{display:grid;grid-template-columns:1fr 1fr;gap:8px}#ctext{font-size:18px}
 #paste{width:100%;height:130px;border:1px solid #b98f74;border-radius:8px;background:#fff;color:var(--ink);padding:10px;font:inherit;margin-block:12px 8px}
 #rgo{width:100%;background:var(--brick);color:#fff}
 #empty{padding:36px 0;text-align:center;font-size:19px}
 </style>
-<main id="v-list" hidden><div class="w"><div class="lh"><select id="sort" aria-label="Sort"><option value="t">Newest first</option><option value="a">By apartment</option><option value="c">Biggest first</option></select><button id="copy">Copy list</button></div><p id="tip" hidden>Your gifts are kept only in this app on this phone. Tap Copy list and paste it in Notes to keep a backup.</p><ul id="list"></ul><p id="empty">No gifts marked yet. Tap an apartment to add the first one.</p><button id="rest">Restore from a copied list</button></div></main>
+<main id="v-list" hidden><div class="w"><div class="lh"><select id="sort" aria-label="Sort"><option value="t">Newest first</option><option value="a">By apartment</option><option value="c">Biggest first</option></select><button id="copy">Copy list</button></div><button id="addo">+ Add other gift (valet, no apartment)</button><p id="tip" hidden>Your gifts are kept only in this app on this phone. Tap Copy list and paste it in Notes to keep a backup.</p><ul id="list"></ul><p id="empty">No gifts marked yet. Tap an apartment to add the first one.</p><button id="rest">Restore from a copied list</button><button id="clr"></button></div></main>
 
 <style>
 nav{background:var(--dark);flex:none;padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -116,7 +117,8 @@ dialog #save{width:100%;background:var(--brick);color:#fff;font-size:20px;min-he
 <button id="save">Save</button></div>
 <div class="df"><button type="button" id="rm">Remove gift</button><button type="button" id="offb"></button></div></form></dialog>
 <dialog id="rdlg" aria-labelledby="rh"><div class="dh"><h2 id="rh">Restore</h2><button id="rx">Close</button></div>
-<textarea id="paste" aria-label="Copied list" placeholder="Paste your copied list here"></textarea><p id="rerr" role="alert" hidden>No apartments found in that text. Paste the whole copied list.</p><button id="rgo">Add these gifts</button></dialog>
+<textarea id="paste" aria-label="Copied list" placeholder="Paste your copied list here"></textarea><p id="rerr" role="alert" hidden>No gifts found in that text. Paste the whole copied list.</p><button id="rgo">Add these gifts</button></dialog>
+<dialog id="cdlg" aria-labelledby="ch"><h2 id="ch" style="margin:0;font-size:28px;line-height:1.1"></h2><p id="ctext"></p><div class="cb"><button id="cno">Keep them</button><button id="cyes">Delete all</button></div></dialog>
 
 <script>
 {
@@ -134,7 +136,9 @@ const doc=k=>k in pend?pend[k]:server[k]||null;
 const gift=u=>doc(year+'-'+u);
 const isOff=u=>{const d=doc('unit-'+u);return (d?!!d.off:OFF.has(u))&&!gift(u)};
 const money=c=>'$'+(c/100).toLocaleString('en-US',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2});
-const all=()=>{const o=[];for(const f of F)for(const a of A){const g=gift(f+a);if(g)o.push({u:f+a,f,a,c:+g.c||0,n:String(g.n||''),t:+g.t||0})}return o};
+const all=()=>{const o=[];for(const f of F)for(const a of A){const g=gift(f+a);if(g)o.push({u:f+a,f,a,c:+g.c||0,n:String(g.n||''),t:+g.t||0})}
+  for(const k in pend){const g=pend[k];if(g&&k.startsWith(year+'-other-'))o.push({u:k.slice(5),f:99,a:'',o:1,c:+g.c||0,n:String(g.n||''),t:+g.t||0})}return o};
+const isO=u=>u.startsWith('other-'),newO=()=>'other-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* build once, patch after */
 const fb={},tb={},gb={};
@@ -148,8 +152,8 @@ const label=(u,g,o)=>u+(o?', no apartment':g?', gave '+(g.c?money(g.c):'a gift, 
 function render(){
   const gs=all(),sum=gs.reduce((s,g)=>s+g.c,0),n=F.length*A.length-F.reduce((s,f)=>s+A.filter(a=>isOff(f+a)).length,0);
   $('total').textContent=!loaded&&!local&&!gs.length?'…':money(sum);
-  $('count').replaceChildren(E('b','',gs.length),'of '+n+' apts');
-  const ys=[...new Set([season,year,...Object.keys({...server,...pend}).map(k=>+k.split('-')[0]).filter(y=>y>2000)])].sort((a,b)=>b-a);
+  const no=gs.filter(g=>g.o).length;$('count').replaceChildren(E('b','',gs.length-no),'of '+n+' apts'+(no?' + '+no+' other':''));$('clr').textContent='Delete all '+year+' gifts';$('clr').hidden=!gs.length;
+  const ys=[...new Set([season,year,...Object.keys(pend).filter(k=>pend[k]).map(k=>+k.split('-')[0]).filter(y=>y>2000)])].sort((a,b)=>b-a);
   $('yr').textContent=year;$('yr').hidden=ys.length>1;$('year').hidden=ys.length<2;
   $('year').replaceChildren(...ys.map(y=>{const o=E('option','',y);o.selected=y===year;return o}));
   for(const f of F){fb[f].className=gs.some(g=>g.f===f)?'has':'';fb[f].setAttribute('aria-pressed',f===floor);fb[f].ariaLabel='Floor '+f}
@@ -159,7 +163,7 @@ function render(){
   for(const a of A){const u=floor+a,g=gift(u),o=isOff(u),b=tb[a];b.className='t'+(g?' on':o?' off':'');b.lastChild.textContent=g?(g.c?money(g.c):'✓'):o?'none':'';b.ariaLabel=label(u,g,o)}
   for(const u in gb){const g=gift(u),o=isOff(u),b=gb[u],x=g?(g.c?money(g.c):'✓'):o?'X':'';b.className=g?'on':o?'off':'';if(b.textContent!==x)b.textContent=x;b.ariaLabel=label(u,g,o)}
   const s=$('sort').value;gs.sort((x,y)=>s==='t'?y.t-x.t:s==='c'?y.c-x.c||x.f-y.f:x.f-y.f||A.indexOf(x.a)-A.indexOf(y.a));
-  $('list').replaceChildren(...gs.map(g=>{const li=E('li'),b=E('button'),d=E('span','',[g.n,g.t?new Date(g.t).toLocaleDateString('en-US',{month:'short',day:'numeric'}):''].filter(Boolean).join(', '));b.append(E('b','',g.u),d,E('b','',g.c?money(g.c):'✓'));b.onclick=()=>open(g.u);li.append(b);return li}));
+  $('list').replaceChildren(...gs.map(g=>{const li=E('li'),b=E('button'),d=E('span','',[g.n,g.t?new Date(g.t).toLocaleDateString('en-US',{month:'short',day:'numeric'}):''].filter(Boolean).join(', '));b.append(E('b','',g.o?'Other':g.u),d,E('b','',g.c?money(g.c):'✓'));b.onclick=()=>open(g.u);li.append(b);return li}));
   $('empty').hidden=gs.length>0||!(loaded||local);$('copy').hidden=!gs.length;$('tip').hidden=!local;
   const p=Object.keys(pend).length;
   const m=local?(phoneOk?'':'This browser is not keeping your gifts. Turn off Private Browsing, or open the link in Safari.'):prob?prob+(p?' '+p+(p===1?' change is':' changes are')+' '+(phoneOk?'kept on this phone for now.':'not stored anywhere yet, so keep this open.'):''):'';
@@ -180,9 +184,9 @@ $('undo').onclick=()=>{$('toast').hidden=true;undoFn&&undoFn()};
 
 function open(u,draft){
   cur=u;const g=gift(u),o=isOff(u);
-  $('dname').textContent=u;$('gift').hidden=o;$('err').hidden=true;
+  $('dname').textContent=isO(u)?'Other gift':u;$('who').placeholder=isO(u)?'Who gave it?':'Name or note (optional)';$('gift').hidden=o;$('err').hidden=true;
   $('amt').value=draft?draft.amt:g&&g.c?(g.c%100?(g.c/100).toFixed(2):g.c/100):'';$('who').value=draft?draft.who:g&&g.n||'';
-  $('rm').hidden=!g;$('offb').hidden=!!g;$('offb').textContent=o?'This apartment exists, turn it on':'No such apartment';
+  $('rm').hidden=!g;$('offb').hidden=!!g||isO(u);$('offb').textContent=o?'This apartment exists, turn it on':'No such apartment';
   $('dlg').showModal();if(!o){$('amt').focus();$('amt').select()}
 }
 const shut=()=>{$('dlg').close();cur=null};
@@ -192,22 +196,31 @@ $('amt').oninput=()=>$('err').hidden=true;
 $('form').onsubmit=e=>{e.preventDefault();if(!cur||isOff(cur))return;
   const s=$('amt').value.replace(/[$,\s]/g,'');
   if(s&&(!/^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(s)||+s>99999)){$('err').textContent='Type just the dollars, like 50 or 50.25.';$('err').hidden=false;$('amt').focus();return}
-  const u=cur,k=year+'-'+u,old=gift(u),c=Math.round(+s*100)||0;
-  shut();put(k,{y:year,f:parseInt(u),a:u.slice(-1),c,n:$('who').value.trim(),t:old&&old.t||Date.now()});
-  toast(u+(c?', '+money(c):' marked, no cash amount'),()=>put(k,old));
+  const u=cur,k=year+'-'+u,old=gift(u),c=Math.round(+s*100)||0,o=isO(u),nm=$('who').value.trim();
+  if(o&&!nm){$('err').textContent='Type who gave it, like Valet.';$('err').hidden=false;$('who').focus();return}
+  shut();put(k,{y:year,...(o?{o:1}:{f:parseInt(u),a:u.slice(-1)}),c,n:$('who').value.trim(),t:old&&old.t||Date.now()});
+  toast((o?nm:u)+(c?', '+money(c):' marked, no cash amount'),()=>put(k,old));
 };
-$('rm').onclick=()=>{const u=cur,k=year+'-'+u,old=gift(u);shut();put(k,null);toast(u+' gift removed',()=>put(k,old))};
+$('rm').onclick=()=>{const u=cur,k=year+'-'+u,old=gift(u);shut();put(k,null);toast((isO(u)?old.n:u)+' gift removed',()=>put(k,old))};
 $('offb').onclick=()=>{const u=cur,k='unit-'+u,o=isOff(u);shut();put(k,{off:!o});toast(u+(o?' turned on':' set as no apartment'),()=>put(k,{off:o}))};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('sort').onchange=render;
 $('year').onchange=e=>{year=+e.target.value;render()};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-$('copy').onclick=async()=>{const g=all(),x=['Christmas gifts '+year,'Apartment\tAmount\tNote',...g.map(r=>r.u+'\t'+(r.c/100).toFixed(2)+'\t'+r.n),'Total\t'+(g.reduce((s,r)=>s+r.c,0)/100).toFixed(2)].join('\n');
+$('copy').onclick=async()=>{const g=all(),x=['Christmas gifts '+year,'Apartment\tAmount\tNote',...g.map(r=>(r.o?'Other':r.u)+'\t'+(r.c/100).toFixed(2)+'\t'+r.n),'Total\t'+(g.reduce((s,r)=>s+r.c,0)/100).toFixed(2)].join('\n');
   try{await navigator.clipboard.writeText(x);toast('List copied. Paste it in Notes or a spreadsheet.')}catch(e){toast('This phone blocked copying.')}};
 
 $('rest').onclick=()=>{$('paste').value='';$('rerr').hidden=true;$('rdlg').showModal();$('paste').focus()};
+$('addo').onclick=()=>open(newO());
+$('clr').onclick=()=>{const g=all();$('ch').textContent='Delete all '+year+' gifts?';$('ctext').textContent=g.length+(g.length===1?' gift':' gifts')+', '+money(g.reduce((s,r)=>s+r.c,0))+'. Other years stay. If you want a backup, close this and tap Copy list first.';$('cdlg').showModal();$('cno').focus()};
+$('cno').onclick=()=>$('cdlg').close();
+$('cyes').onclick=()=>{const old={},y=year;for(const k in pend)if(k.startsWith(y+'-')){if(pend[k])old[k]=pend[k];delete pend[k]}
+  keep();$('cdlg').close();render();toast('All '+y+' gifts deleted',()=>{Object.assign(pend,old);year=y;keep();render()})};
 $('rx').onclick=()=>$('rdlg').close();
-$('rgo').onclick=()=>{const x=$('paste').value,ym=x.match(/Christmas gifts (20\d\d)/),y=ym?+ym[1]:year;let n=0;
-  for(const l of x.split('\n')){const m=l.trim().match(/^(\d{1,2})([A-Z])\s+\$?([\d,]+(?:\.\d{1,2})?)(?:\s+(.*))?$/);
+$('rgo').onclick=()=>{const x=$('paste').value,ym=x.match(/Christmas gifts (20\d\d)/),y=ym?+ym[1]:year;let n=0;const have=Object.keys(pend).filter(k=>pend[k]&&k.startsWith(y+'-other-')).map(k=>pend[k]);
+  for(const l of x.split('\n')){const ot=l.trim().match(/^Other\s+\$?([\d,]+(?:\.\d{1,2})?)(?:\s+(.*))?$/i);
+    if(ot){const c=Math.round(+ot[1].replace(/,/g,'')*100),nm=(ot[2]||'Unknown').slice(0,80),i=have.findIndex(h=>h.n===nm&&h.c===c);
+      if(i>=0)have.splice(i,1);else pend[y+'-'+newO()]={y,o:1,c,n:nm,t:Date.now()};n++;continue}
+    const m=l.trim().match(/^(\d{1,2})([A-Z])\s+\$?([\d,]+(?:\.\d{1,2})?)(?:\s+(.*))?$/);
     if(!m||!F.includes(+m[1])||!A.includes(m[2]))continue;
     const u=+m[1]+m[2],k=y+'-'+u,old=doc(k);pend[k]={y,f:+m[1],a:m[2],c:Math.round(+m[3].replace(/,/g,'')*100),n:(m[4]||'').slice(0,80),t:old&&old.t||Date.now()};n++}
   if(!n){$('rerr').hidden=false;return}
